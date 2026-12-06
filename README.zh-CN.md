@@ -65,6 +65,20 @@ powershell -ExecutionPolicy Bypass -File .\service-install.ps1 -Uninstall
 powershell -ExecutionPolicy Bypass -File .\service-install.ps1
 ```
 
+## 界面语言
+
+右上角有个 **`EN` / `中`** 小标签，点一下整个界面即时切换——标题、输入框提示、空状态文案、
+日期格式全部跟着变，不用重启。选择会写进 `data.json` 的 `"lang": "zh"` / `"lang": "en"`。
+
+文案都在 `checklist.ps1` 顶部的 `$script:Str` 里，加第三种语言只需再加一张表 + 切换处多一个分支。
+
+| 键 | 中文 | English |
+| --- | --- | --- |
+| `title` | 清单待办 | To-do |
+| `add` | 添加一条… | Add a task… |
+| `empty` | 还没有任务，下面输入后回车 | No tasks yet — type below and press Enter |
+| `dateFmt` | M月d日 dddd | dddd, MMM d |
+
 ## 自定义
 
 直接改 `checklist.ps1` 里的 XAML：

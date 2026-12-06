@@ -88,19 +88,20 @@ powershell -ExecutionPolicy Bypass -File .\service-install.ps1
 
 ## UI language
 
-The interface ships in Chinese (`清单待办`, `添加一条…`, …). There is no language switch yet — the
-labels are plain strings in the XAML at the top of `checklist.ps1`, so translating the UI is a
-15-minute edit:
+There **is** a language switch: the small `EN` / `中` label at the top-right corner of the card.
+Clicking it flips the whole interface — title, input placeholder, empty-state text and the date
+format — between Chinese and English instantly, no restart needed. The choice is stored as
+`"lang": "zh"` or `"lang": "en"` in `data.json`.
 
-| String | Meaning |
-| --- | --- |
-| `清单待办` | the title / “To-do” |
-| `添加一条…` | placeholder of the input row |
-| `还没有任务，下面输入后回车` | empty state |
-| `M月d日 dddd` | date format (see `Update-View`) |
+The strings themselves live in `$script:Str` near the top of `checklist.ps1`, so adding a third
+language is a matter of adding one hashtable and one line in the toggle handler.
 
-Anything you change there is reflected on the next launch (`service-install.ps1` restarts it).
-A proper i18n mechanism would be welcome as a PR.
+| Key | Chinese | English |
+| --- | --- | --- |
+| `title` | 清单待办 | To-do |
+| `add` | 添加一条… | Add a task… |
+| `empty` | 还没有任务，下面输入后回车 | No tasks yet — type below and press Enter |
+| `dateFmt` | M月d日 dddd | dddd, MMM d |
 
 ## Customize
 
