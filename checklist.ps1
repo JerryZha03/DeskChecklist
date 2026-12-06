@@ -107,7 +107,19 @@ public static class DeskWin {
 }
 '@
 
-if ($PSScriptRoot) { $script:AppDir = $PSScriptRoot } else { $script:AppDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
+# 数据目录：编成 exe 后（ps2exe）脚本跑在临时目录，必须用宿主 exe 的位置
+$script:AppDir = $null
+try {
+    $hostExe = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+    $hostName = [System.IO.Path]::GetFileName($hostExe)
+    if ($hostName -and $hostName -notmatch '^(powershell|pwsh)(_\w+)?\.exe$') {
+        $script:AppDir = Split-Path -Parent $hostExe
+    }
+} catch { }
+if (-not $script:AppDir) {
+    if ($PSScriptRoot) { $script:AppDir = $PSScriptRoot }
+    else { $script:AppDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
+}
 
 # 单实例：守护器/计划任务会反复拉起，已在运行时直接退出（退出码 3 让守护器停手）
 $script:created = $false
