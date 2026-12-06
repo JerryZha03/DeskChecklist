@@ -125,6 +125,27 @@ $script:LogFile  = Join-Path $script:AppDir 'app.log'
 $script:Tasks    = New-Object 'System.Collections.ArrayList'
 $script:NextId   = 1
 $script:hwnd     = [IntPtr]::Zero
+$script:Lang     = 'zh'
+$script:Str = @{
+    zh = @{
+        title = '清单待办'
+        add   = '添加一条…'
+        empty = '还没有任务，下面输入后回车'
+        toggle= 'EN'
+        tip   = 'Switch to English'
+        dateFmt = 'M月d日 dddd'
+        culture = 'zh-CN'
+    }
+    en = @{
+        title = 'To-do'
+        add   = 'Add a task…'
+        empty = 'No tasks yet — type below and press Enter'
+        toggle= '中'
+        tip   = '切换到中文'
+        dateFmt = 'dddd, MMM d'
+        culture = 'en-US'
+    }
+}
 $script:winX     = $null
 $script:winY     = $null
 
@@ -182,13 +203,17 @@ $xaml = @'
               <TextBlock Text="✓" Foreground="#FFFFFFFF" FontSize="16" FontWeight="Bold"
                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock Text="清单待办" Foreground="#FF172033" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TitleText" Text="清单待办" Foreground="#FF172033" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </StackPanel>
           <TextBlock x:Name="DateText" Text="" Foreground="#8C5A6780" FontSize="13.5" Margin="40,6,0,0"/>
         </StackPanel>
-        <Border Grid.Column="1" VerticalAlignment="Top" CornerRadius="12" Padding="13,6" Background="#14000000">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+        <Border VerticalAlignment="Top" CornerRadius="12" Padding="13,6" Background="#14000000">
           <TextBlock x:Name="Counter" Text="0/0" Foreground="#CC334155" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </Border>
+        <TextBlock x:Name="BtnLang" Text="EN" FontSize="13" Foreground="#8C7C89A0" Cursor="Hand"
+                   VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="Switch language"/>
+        </StackPanel>
       </Grid>
 
       <!-- 进度条 -->
@@ -239,13 +264,15 @@ $ProgressFill = $Win.FindName('ProgressFill')
 $ItemsPanel = $Win.FindName('ItemsPanel')
 $InputBox   = $Win.FindName('InputBox')
 $InputHint  = $Win.FindName('InputHint')
+$TitleText  = $Win.FindName('TitleText')
+$BtnLang    = $Win.FindName('BtnLang')
 
 # ---------- 数据 ----------
 function Invoke-Save {
     try {
         $list = @()
         foreach ($t in $script:Tasks) { $list += [pscustomobject]@{ id = [int]$t.id; text = [string]$t.text; done = [bool]$t.done } }
-        $obj = [pscustomobject]@{ version = 5; x = $script:winX; y = $script:winY; tasks = $list }
+        $obj = [pscustomobject]@{ version = 7; lang = $script:Lang; x = $script:winX; y = $script:winY; tasks = $list }
         [System.IO.File]::WriteAllText($script:DataFile, ($obj | ConvertTo-Json -Depth 5),
             (New-Object System.Text.UTF8Encoding($false)))
     } catch { Write-Log "save: $($_.Exception.Message)" }
@@ -255,6 +282,7 @@ function Import-Data {
     if (-not (Test-Path -LiteralPath $script:DataFile)) { return }
     try {
         $raw = Get-Content -LiteralPath $script:DataFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($raw.lang) { $script:Lang = [string]$raw.lang }
         if ($null -ne $raw.x) { $script:winX = [int]$raw.x }
         if ($null -ne $raw.y) { $script:winY = [int]$raw.y }
         if ($raw.tasks) {
@@ -269,6 +297,19 @@ function Import-Data {
             }
         }
     } catch { Write-Log "load: $($_.Exception.Message)" }
+}
+
+# ---------- 语言 ----------
+function T([string]$key) { return $script:Str[$script:Lang][$key] }
+
+function Apply-Language {
+    try {
+        $TitleText.Text   = (T 'title')
+        $InputHint.Text   = (T 'add')
+        $BtnLang.Text     = (T 'toggle')
+        $BtnLang.ToolTip  = (T 'tip')
+        Update-View
+    } catch { Write-Log "lang: $($_.Exception.Message)" }
 }
 
 # ---------- 渲染 ----------
@@ -306,11 +347,11 @@ function Update-View {
         }
         $ItemsPanel.Children.Clear()
         $total = $script:Tasks.Count
-        $DateText.Text = (Get-Date).ToString('M月d日 dddd', [System.Globalization.CultureInfo]::GetCultureInfo('zh-CN'))
+        $DateText.Text = (Get-Date).ToString((T 'dateFmt'), [System.Globalization.CultureInfo]::GetCultureInfo((T 'culture')))
 
         if ($total -eq 0) {
             $empty = New-Object System.Windows.Controls.TextBlock
-            $empty.Text = '还没有任务，下面输入后回车'
+            $empty.Text = (T 'empty')
             $empty.FontSize = 15
             $empty.Foreground = New-Brush '#7C8A96AA'
             $empty.Margin = [System.Windows.Thickness]::new(2, 12, 0, 14)
@@ -528,6 +569,16 @@ function Clamp-Position {
 }
 
 # ---------- 事件 ----------
+$BtnLang.Add_MouseLeftButtonUp({
+    param($s, $e)
+    try {
+        $e.Handled = $true
+        if ($script:Lang -eq 'zh') { $script:Lang = 'en' } else { $script:Lang = 'zh' }
+        Apply-Language
+        Invoke-Save
+    } catch { Write-Log "langtoggle: $($_.Exception.Message)" }
+})
+
 $InputBox.Add_TextChanged({
     param($s, $e)
     if ([string]::IsNullOrEmpty($s.Text)) { $InputHint.Visibility = 'Visible' } else { $InputHint.Visibility = 'Hidden' }
@@ -562,6 +613,7 @@ $Win.Add_Loaded({
             Set-WidgetPosition $p.X $p.Y
         }
         Clamp-Position
+        Apply-Language
         Invoke-Save
         Update-Progress
 

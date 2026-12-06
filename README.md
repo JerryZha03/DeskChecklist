@@ -1,31 +1,50 @@
-﻿**简体中文** | [English](README.en.md)
+﻿**English** | [简体中文](README.zh-CN.md)
 
-# DeskChecklist · 桌面清单
+# DeskChecklist
 
-贴在 Windows 桌面上的待办清单小挂件：一块圆角半透明卡片，被所有窗口盖住，回到桌面就看见。
-不占任务栏、桌面零图标、登录自动启动、进程挂了自动拉起。
+A to-do checklist that lives **on the Windows desktop**: a rounded, semi-transparent card pinned to
+the wallpaper layer. It is hidden behind every other window and is simply *there* the moment you
+return to the desktop — no taskbar button, no desktop icon, no window chrome.
 
-![screenshot](screenshot.png)
+It auto-starts at logon, restarts itself if it crashes, and stores everything in a plain JSON file.
+
+![preview](screenshot-en.jpg)
 
 ---
 
-## 特性
+## Why another to-do app?
 
-- **真的在桌面层**：被普通窗口遮挡，`Win+D` / 显示桌面后 0.2 秒内出现在桌面右上角
-- **常驻**：登录自启（HKCU Run）+ 守护循环（异常退出 5 秒拉起）+ 兜底计划任务（每 2 分钟）
-- **零依赖零安装**：单文件 PowerShell + WPF，不用装 .NET SDK、不联网、不需要管理员权限
-- **好用的交互**：
-  - 点圆圈**或整行文字**都能切换完成，勾选后带动画滑到列表底部，取消勾选滑回原位
-  - `✕` 红色删除键（只删除，不会误触发勾选）
-  - 顶部渐变进度条随完成度增长，标题下显示当天日期
-- **数据本地**：`%LOCALAPPDATA%\DesktopChecklist\data.json`，纯文本，随时可读可改
+Because every "desktop widget" for Windows either floats above your work all day (annoying) or is a
+full Electron app you have to keep open (heavy). This one is a single PowerShell script:
 
-## 环境要求
+- **one file, no runtime** — `checklist.ps1` + Windows PowerShell 5.1 (already on every Windows box)
+- **no install, no admin** — everything lives in `%LOCALAPPDATA%`, the only OS integration is one
+  HKCU `Run` value
+- **behaves like part of the wallpaper** — covered by windows, revealed by `Win+D`, clickable when
+  you are on the desktop
 
-- Windows 10 / 11
-- Windows PowerShell 5.1（系统自带）
+## Features
 
-## 安装
+- **Truly on the desktop layer** — a background thread re-inserts the window directly above the
+  desktop window every 150 ms; after `Win+D` it is back within ~0.2 s
+- **Always resident** — logon auto-start + watchdog loop (relaunch 5 s after an unexpected exit) +
+  a fallback scheduled task every 2 minutes; a named mutex keeps it single-instance
+- **Fast, native interaction**
+  - click the circle **or anywhere on the row** to toggle; completed rows animate down to the bottom,
+    unchecking animates them back
+  - the red `✕` deletes a row only — it never toggles it by accident
+  - gradient progress bar and today's date in the header
+- **Cheap to run** — idle CPU 0 %, ~0.14 s of CPU time per slide animation, no GPU dependency
+
+## Requirements
+
+| | |
+| --- | --- |
+| OS | Windows 10 / 11 (x64 or ARM64) |
+| Shell | Windows PowerShell 5.1 (built in — nothing to install) |
+| Rights | none; no admin, no network access |
+
+## Install
 
 ```powershell
 git clone https://github.com/JerryZha03/DeskChecklist.git
@@ -33,72 +52,133 @@ cd DeskChecklist
 powershell -ExecutionPolicy Bypass -File .\service-install.ps1
 ```
 
-安装脚本会：
+The installer:
 
-1. 把程序复制到 `%LOCALAPPDATA%\DesktopChecklist`
-2. 写入登录自启项 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\DeskChecklist`
-3. 注册兜底计划任务 `DesktopChecklist_KeepAlive`（权限不足会自动跳过）
-4. 立即启动一次
+1. copies the app to `%LOCALAPPDATA%\DesktopChecklist`
+2. writes the logon auto-start value
+   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\DesktopChecklist`
+3. registers the fallback scheduled task `DesktopChecklist_KeepAlive` (silently skipped if you lack
+   the rights)
+4. starts it once
 
-> 不会在桌面放任何图标。想要桌面快捷方式就加 `-WithShortcut`。
+Nothing is created on your desktop. Pass `-WithShortcut` if you want a shortcut anyway.
 
-## 使用
+## Usage
 
-| 操作 | 效果 |
+| Action | Result |
 | --- | --- |
-| 点圆圈 / 点整行文字 | 切换完成状态（带位移动画，已完成自动沉底） |
-| 点右侧 `✕` | 删除该条 |
-| 底部 `＋ 添加一条…` 回车 | 新增任务，排在最上面 |
+| Click the circle, or click the row text | Toggle done; the row animates to the bottom |
+| Click `✕` on the right | Delete that row |
+| Type in `＋ Add a task…` and press Enter | Add a task at the top |
 
-没有按钮、没有右键菜单，保持挂件观感。
+There are no buttons and no context menu — the card stays a widget.
 
-## 管理
+## Manage
 
 ```powershell
-# 临时停止（保留自启，下次登录仍会启动）
+# stop for now (auto-start stays, it returns at the next logon)
 powershell -ExecutionPolicy Bypass -File .\stop.ps1
 
-# 彻底卸载（停进程 + 删自启项 + 删兜底任务，任务数据保留）
+# uninstall (stop + remove auto-start + remove scheduled task; data.json is kept)
 powershell -ExecutionPolicy Bypass -File .\service-install.ps1 -Uninstall
 
-# 改完代码后更新
+# update after editing the script
 powershell -ExecutionPolicy Bypass -File .\service-install.ps1
 ```
 
-## 自定义
+## UI language
 
-直接改 `checklist.ps1` 里的 XAML：
+The interface ships in Chinese (`清单待办`, `添加一条…`, …). There is no language switch yet — the
+labels are plain strings in the XAML at the top of `checklist.ps1`, so translating the UI is a
+15-minute edit:
 
-| 想改什么 | 改哪里 |
+| String | Meaning |
 | --- | --- |
-| 尺寸 | `Width="540"`、`Padding="32,28,32,26"`、`CornerRadius="28"` |
-| 字号 | 标题 `FontSize="21"`、条目在代码里 `$txt.FontSize = 16.5` |
-| 通透度 | 三个 `GradientStop` 的透明度前缀，`#EE/#E8/#E6`（当前 90%），越透改 `#DD/#D6/#CF` |
-| 配色 | 渐变里的 `#FF62A2FF`（蓝）与 `#FF3ECFC4`（青），图标 / 进度条 / 勾选会一起变；删除叉是代码里的 `#99E11D48` |
-| 位置 | `data.json` 里的 `x` / `y`（物理像素）；删掉该文件重启即回右上角默认位 |
-| 动画时长 | `[TimeSpan]::FromMilliseconds(360)` |
+| `清单待办` | the title / “To-do” |
+| `添加一条…` | placeholder of the input row |
+| `还没有任务，下面输入后回车` | empty state |
+| `M月d日 dddd` | date format (see `Update-View`) |
 
-## 实现说明（踩过的坑）
+Anything you change there is reflected on the next launch (`service-install.ps1` restarts it).
+A proper i18n mechanism would be welcome as a PR.
 
-**为什么不是真正的壁纸子窗口？**
-经典做法是把窗口 `SetParent` 到 `Progman` / `WorkerW` 当壁纸层。Windows 11 24H2 以后（实测 build 26200 / 25H2）这条路已经失效：WPF 半透明、WPF 不透明、WinForms 三种子窗口都能创建成功，`PrintWindow` 也能抓到内容，但屏幕上就是不合成；而把窗口压到 z 序最底（`HWND_BOTTOM`）会掉到桌面窗口之下，同样不可见。
+## Customize
 
-所以这里用等价实现：**每 150ms 把窗口插到桌面窗口正上方**（`SetWindowPos` 到 `Progman` 的 `GW_HWNDPREV`），效果与壁纸层一致——被一切普通窗口遮住、回到桌面可见，同时点击输入正常。
+Everything visual is XAML at the top of `checklist.ps1`:
 
-**`Win+D` 为什么需要特殊处理？**
-"显示桌面"会把普通顶层窗口一起藏掉。因此后台线程每次还会 `ShowWindow(SW_SHOWNOACTIVATE)` 把窗口无焦点地重新显示，判断依据用 `GetForegroundWindow()` 而不是 WPF 的 `IsActive`——只有前台就是它自己（正在输入）时才不压回底层。
+| What | Where |
+| --- | --- |
+| Size | `Width="540"`, `Padding="32,28,32,26"`, `CornerRadius="28"` |
+| Font sizes | title `FontSize="21"`, rows `$txt.FontSize = 16.5` |
+| Opacity | alpha prefix of the three `GradientStop`s — `#EE/#E8/#E6` (≈90 %); more transparent → `#DD/#D6/#CF` |
+| Colors | `#FF62A2FF` (blue) and `#FF3ECFC4` (teal) in the gradients; the delete cross is `#99E11D48` |
+| Position | `x` / `y` in `data.json` (physical pixels); delete the file to reset to the top-right corner |
+| Animation | `[TimeSpan]::FromMilliseconds(360)` |
 
-**动画为什么用 FLIP？**
-列表每次重建，条目会瞬间换位。做法是重建前按任务 `id` 记录每条纵坐标，重建后再量一次，差值作为 `RenderTransform` 起始偏移再动画到 0，视觉上就是"滑过去"。踩过的坑：记录坐标必须放在 `ItemsPanel.Children.Clear()` **之前**，否则永远读到空表，所有条目都走"新条目淡入"分支，看起来就是瞬移。
+## Data
 
-**为什么去掉投影？**
-`DropShadowEffect` 是 WPF 位图效果，每一帧都要重算模糊；而这个窗口是 `AllowsTransparency` 分层窗口（软件合成），等于每帧在 CPU 上做大范围高斯模糊，滑动必卡。去掉后给每个条目加 `BitmapCache`，滑动时只平移缓存位图。实测空闲 CPU 0%，一次滑动（0.36s）约 0.14s CPU 时间。
+`%LOCALAPPDATA%\DesktopChecklist\data.json`
 
-## 已知限制
+```json
+{
+  "version": 6,
+  "x": 1832,
+  "y": 40,
+  "tasks": [
+    { "id": 1, "text": "Send the weekly report", "done": false },
+    { "id": 2, "text": "Book a check-up",        "done": true  }
+  ]
+}
+```
 
-- 需要保持登录会话（运行在用户会话内，不是 Windows 服务；Session 0 的服务画不出界面）
-- 分层窗口为软件合成，卡片很大时动画开销会上升
-- 多显示器：位置按主显示器工作区计算
+`x`/`y` are physical pixels within the desktop. `id` is stable and only used to drive the move
+animation, so reordering by hand is safe.
+
+## Implementation notes (the hard-won bits)
+
+**Why not a real wallpaper child window?**
+The classic trick is `SetParent`-ing the window into `Progman` / `WorkerW`. That no longer works on
+Windows 11 24H2+ (verified on build 26200 / 25H2): WPF transparent, WPF opaque and WinForms child
+windows can all be created and `PrintWindow` renders them, but the screen never composites them.
+Pushing the window to the bottom of the z-order (`HWND_BOTTOM`) drops it *below* the desktop window,
+so it is invisible too.
+
+This project instead inserts the window **directly above the desktop window** every 150 ms
+(`SetWindowPos` with `Progman`'s `GW_HWNDPREV`). Behaviour matches a wallpaper layer: hidden behind
+every normal window, visible on the desktop, still clickable and typable.
+
+**Why does `Win+D` need special handling?**
+"Show desktop" hides all top-level windows, including this one. The background thread therefore also
+calls `ShowWindow(SW_SHOWNOACTIVATE)` to re-show it without stealing focus, and decides whether to
+sink it back using `GetForegroundWindow()` rather than WPF's `IsActive` — it only stays up while it
+is the foreground window (i.e. you are typing in it).
+
+**Why a FLIP animation?**
+The list is rebuilt on every change, so rows would jump. Each row's Y is recorded by task `id` before
+the rebuild, measured again afterwards, and the delta is used as the starting `RenderTransform`
+offset, animated to 0 — which reads as a slide. Gotcha: positions must be recorded **before**
+`ItemsPanel.Children.Clear()`, otherwise the map is always empty, every row takes the "new item, fade
+in" branch, and the result looks like teleporting.
+
+**Why is there no drop shadow?**
+`DropShadowEffect` is a WPF bitmap effect re-computed every frame. This is an `AllowsTransparency`
+layered window (software composition), so a large blur each frame is expensive and the slide stutters.
+Removing it and putting a `BitmapCache` on each row (so the slide just translates a cached bitmap)
+fixed it: idle CPU 0 %, one slide (0.36 s) ≈ 0.14 s CPU time.
+
+## Known limitations
+
+- Needs an interactive desktop session — it runs inside the user session, not as a Windows service
+  (Session 0 services cannot draw UI)
+- Layered windows use software composition; a very large card increases animation cost
+- Multi-monitor: positioning is computed from the primary display's work area
+- Not code-signed, so SmartScreen may warn on first run of the `.ps1` (it is only a script; read it)
+
+## Contributing
+
+Issues and PRs are welcome. The whole app is ~700 lines in one file; keep it dependency-free and
+PowerShell 5.1-compatible, and test on a real desktop session (the desktop-layer behaviour cannot be
+verified headless).
 
 ## License
 
