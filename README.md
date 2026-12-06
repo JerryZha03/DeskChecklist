@@ -1,4 +1,6 @@
-﻿# DeskChecklist · 桌面清单
+﻿**简体中文** | [English](README.en.md)
+
+# DeskChecklist · 桌面清单
 
 贴在 Windows 桌面上的待办清单小挂件：一块圆角半透明卡片，被所有窗口盖住，回到桌面就看见。
 不占任务栏、桌面零图标、登录自动启动、进程挂了自动拉起。
@@ -26,7 +28,7 @@
 ## 安装
 
 ```powershell
-git clone https://github.com/<your-name>/DeskChecklist.git
+git clone https://github.com/JerryZha03/DeskChecklist.git
 cd DeskChecklist
 powershell -ExecutionPolicy Bypass -File .\service-install.ps1
 ```
@@ -47,19 +49,20 @@ powershell -ExecutionPolicy Bypass -File .\service-install.ps1
 | 点圆圈 / 点整行文字 | 切换完成状态（带位移动画，已完成自动沉底） |
 | 点右侧 `✕` | 删除该条 |
 | 底部 `＋ 添加一条…` 回车 | 新增任务，排在最上面 |
-| 右键 | 已移除（无任何按钮，保持挂件观感） |
+
+没有按钮、没有右键菜单，保持挂件观感。
 
 ## 管理
 
 ```powershell
 # 临时停止（保留自启，下次登录仍会启动）
-powershell -ExecutionPolicy Bypass -File stop.ps1
+powershell -ExecutionPolicy Bypass -File .\stop.ps1
 
 # 彻底卸载（停进程 + 删自启项 + 删兜底任务，任务数据保留）
-powershell -ExecutionPolicy Bypass -File service-install.ps1 -Uninstall
+powershell -ExecutionPolicy Bypass -File .\service-install.ps1 -Uninstall
 
 # 改完代码后更新
-powershell -ExecutionPolicy Bypass -File service-install.ps1
+powershell -ExecutionPolicy Bypass -File .\service-install.ps1
 ```
 
 ## 自定义
@@ -71,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File service-install.ps1
 | 尺寸 | `Width="540"`、`Padding="32,28,32,26"`、`CornerRadius="28"` |
 | 字号 | 标题 `FontSize="21"`、条目在代码里 `$txt.FontSize = 16.5` |
 | 通透度 | 三个 `GradientStop` 的透明度前缀，`#EE/#E8/#E6`（当前 90%），越透改 `#DD/#D6/#CF` |
-| 配色 | 渐变里的 `#FF62A2FF`（蓝）与 `#FF3ECFC4`（青），图标 / 进度条 / 勾选会一起变 |
+| 配色 | 渐变里的 `#FF62A2FF`（蓝）与 `#FF3ECFC4`（青），图标 / 进度条 / 勾选会一起变；删除叉是代码里的 `#99E11D48` |
 | 位置 | `data.json` 里的 `x` / `y`（物理像素）；删掉该文件重启即回右上角默认位 |
 | 动画时长 | `[TimeSpan]::FromMilliseconds(360)` |
 
@@ -89,11 +92,11 @@ powershell -ExecutionPolicy Bypass -File service-install.ps1
 列表每次重建，条目会瞬间换位。做法是重建前按任务 `id` 记录每条纵坐标，重建后再量一次，差值作为 `RenderTransform` 起始偏移再动画到 0，视觉上就是"滑过去"。踩过的坑：记录坐标必须放在 `ItemsPanel.Children.Clear()` **之前**，否则永远读到空表，所有条目都走"新条目淡入"分支，看起来就是瞬移。
 
 **为什么去掉投影？**
-`DropShadowEffect` 是 WPF 位图效果，每一帧都要重算模糊；而这个窗口是 `AllowsTransparency` 分层窗口（软件合成），等于每帧在 CPU 上做大范围高斯模糊，滑动必卡。去掉后给每个条目加 `BitmapCache`，滑动只平移缓存位图。实测空闲 CPU 0%，一次滑动（0.36s）约 0.14s CPU 时间。
+`DropShadowEffect` 是 WPF 位图效果，每一帧都要重算模糊；而这个窗口是 `AllowsTransparency` 分层窗口（软件合成），等于每帧在 CPU 上做大范围高斯模糊，滑动必卡。去掉后给每个条目加 `BitmapCache`，滑动时只平移缓存位图。实测空闲 CPU 0%，一次滑动（0.36s）约 0.14s CPU 时间。
 
 ## 已知限制
 
-- 需要保持登录会话（run 在用户会话内，不是 Windows 服务；Session 0 的服务画不出界面）
+- 需要保持登录会话（运行在用户会话内，不是 Windows 服务；Session 0 的服务画不出界面）
 - 分层窗口为软件合成，卡片很大时动画开销会上升
 - 多显示器：位置按主显示器工作区计算
 
